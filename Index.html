@@ -1,0 +1,63 @@
+import numpy as np
+import pandas as pd
+from sklearn.metrics.pairwise import cosine_similarity
+
+# 1. Δημιουργία Εικονικών Δεδομένων (User-Video Ratings)
+# Το 5 σημαίνει "Μου αρέσει πολύ", το 0 σημαίνει "Δεν το έχω δει"
+data = {
+    "User": ["User_A", "User_B", "User_C", "User_D", "User_E"],
+    "Video_Gaming": [5, 4, 1, 0, 0],
+    "Video_Tech": [4, 5, 0, 1, 0],
+    "Video_Music": [1, 0, 5, 4, 4],
+    "Video_Cooking": [0, 1, 4, 5, 2],
+}
+
+df = pd.DataFrame(data).set_index("User")
+print("--- Πίνακας Προτιμήσεων Χρηστών ---")
+print(df)
+print("\n" + "=" * 40 + "\n")
+
+# 2. Υπολογισμός Ομοιότητας μεταξύ των Βίντεο (Cosine Similarity)
+# Μετατρέπουμε τον πίνακα ώστε οι στήλες να είναι τα βίντεο
+video_similarity = cosine_similarity(df.T)
+video_similarity_df = pd.DataFrame(
+    video_similarity, index=df.columns, columns=df.columns
+)
+
+print("--- Πίνακας Ομοιότητας Βίντεο (Πόσο μοιάζουν μεταξύ τους) ---")
+print(video_similarity_df.round(2))
+print("\n" + "=" * 40 + "\n")
+
+
+# 3. Συνάρτηση Δημιουργίας Προτάσεων για έναν Χρήστη
+def get_recommendations(user_name, user_df, similarity_df):
+    if user_name not in user_df.index:
+        return "Ο χρήστης δεν βρέθηκε."
+
+    # Παίρνουμε τις βαθμολογίες του συγκεκριμένου χρήστη
+    user_ratings = user_df.loc[user_name]
+
+    # Υπολογίζουμε το σκορ για κάθε βίντεο
+    sim_scores = pd.Series(dtype=float)
+
+    for video, rating in user_ratings.items():
+        if rating > 0:  # Αν ο χρήστης έχει δει το βίντεο
+            # Πολλαπλασιάζουμε τη βαθμολογία του με την ομοιότητα των άλλων βίντεο
+            scores = similarity_df[video] * rating
+            sim_scores = sim_scores.add(scores, fill_value=0)
+
+    # Αφαιρούμε τα βίντεο που ο χρήστης έχει ήδη δει
+    already_watched = user_ratings[user_ratings > 0].index
+    sim_scores = sim_scores.drop(labels=already_watched, errors="ignore")
+
+    # Ταξινόμηση από το υψηλότερο σκορ στο χαμηλότερο
+    return sim_scores.sort_values(ascending=False)
+
+
+# 4. Δοκιμή του Αλγορίθμου
+# Ας δούμε τι θα προτείνουμε στον "User_E", ο οποίος βλέπει Music και Cooking
+target_user = "User_E"
+recommendations = get_recommendations(target_user, df, video_similarity_df)
+
+print(f"--- Προτάσεις Βίντεο για τον {target_user} ---")
+print(recommendations)
